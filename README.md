@@ -33,11 +33,20 @@ my_doc_as_json = simplify(my_doc,{"remove-leading-white-space":False})
 
 # Installation
 
-This project relies on the `python-docx` package which can be installed via
-`pip install python-docx`. **However**, as of this writing, if you wish to
-scrape documents which contain (A) form fields such as drop down lists,
-checkboxes and text inputs or (B) nested documents (subdocs, altChunks,
-etc.), you'll need to clone [this fork](https://github.com/jdthorpe/python-docx) of the python-docx package.
+Supported Python versions: **3.10, 3.11, and 3.12**. Use **Python 3.11** as the project default.
+
+Create and activate a virtual environment, then install the direct runtime dependencies:
+
+```bash
+uv venv --python 3.11 .venv
+# Linux/macOS
+source .venv/bin/activate
+# Windows PowerShell
+# .venv\Scripts\Activate.ps1
+uv pip install -r requirements.txt
+```
+
+The project is used directly from source; it is not configured as a PyPI package. `python-docx` installs its own transitive dependencies, including `lxml`.
 
 # Options
 
