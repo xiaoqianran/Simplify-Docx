@@ -3,6 +3,7 @@ The body element
 """
 from typing import Dict, Any, Optional, Iterator
 from .base import container
+from docx.oxml.ns import qn
 
 class document(container):
     """
@@ -25,36 +26,23 @@ class CT_Rel(container):
         """
         Coerce a container object to JSON
         """
-        chunkId = self.fragment.rId
-        chunkPart = doc.part.related_parts[chunkId]
-        chunkDoc = chunkPart.element
-        chunkDoc.element.body.getchildren()
-
-        return {
-            "TYPE": self.__name__,
-            "VALUE": document(chunkPart.element.element).to_json(chunkDoc, options),
-        }
+        # A linked part may be HTML, RTF, a binary document or an external URL.
+        # Preserve the reference without opening links or assuming a document tree.
+        rid = self.fragment.get(qn("r:id"))
+        out = {"TYPE": self.__type__, "id": rid, "VALUE": None}
+        rel = doc.part.rels.get(rid)
+        if rel is not None and not rel.is_external:
+            out["contentType"] = rel.target_part.content_type
+        return out
 
 
 class subDoc(CT_Rel):
-    """
-    A nested sub-document
-    """
-
-    __name__ = "subDoc"
+    __type__ = "subDoc"
 
 
 class contentPart(CT_Rel):
-    """
-    A content part
-    """
-
-    __name__ = "contentPart"
+    __type__ = "contentPart"
 
 
 class altChunk(CT_Rel):
-    """
-    An alternate format chunk
-    """
-
     __type__ = "CT_AltChunk"

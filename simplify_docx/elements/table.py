@@ -61,19 +61,11 @@ class table(container):
     ) -> Dict[str, Any]:
         out = super(table, self).to_json(doc, options, super_iter)
 
-        _caption = self.fragment.tblPr.find(qn("w:tblCaption"))
-        if _caption is not None:
-            if (not _caption.val) and options.get("ignore-empty-table-caption", True):
-                pass
-            else:
-                out["tblCaption"] = _caption.val
-
-        _desc = self.fragment.tblPr.find(qn("w:tblDescription"))
-        if _desc is not None:
-            if (not getattr(_desc, "val", None)) and options.get(
-                "ignore-empty-table-description", True
-            ):
-                pass
-            else:
-                out["tblDescription"] = _desc.val
+        for key in ("Caption", "Description"):
+            tag = "tbl" + key
+            node = self.fragment.find(qn("w:tblPr") + "/" + qn("w:" + tag))
+            if node is not None:
+                value = node.get(qn("w:val"), "")
+                if value or not options.get("ignore-empty-table-" + key.lower(), True):
+                    out[tag] = value
         return out

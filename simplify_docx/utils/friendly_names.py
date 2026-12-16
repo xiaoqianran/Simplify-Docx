@@ -11,6 +11,8 @@ def apply_friendly_names(x: object) -> None:
 
 
 __friendly_names__ = {
+    "CT_CustomXmlRun": "custom-xml",
+    "CT_SmartTagRun": "smart-tag",
     "CT_Tc": "table-cell",
     "CT_Row": "table-row",
     "CT_Tbl": "table",
@@ -41,14 +43,11 @@ def _apply_friendly_names(x):
 
 
 def _walk(x, fun):
-    fun(x)
-    val = x.get("VALUE", None)
-    if not val:
-        return
-    if isinstance(val, dict) and val.get("TYPE", None):
-        # child is an element
-        _walk(val, fun)
-    if isinstance(val, list) and val[0].get("TYPE", None):
-        # child is a list of elements
-        for child in val:
-            _walk(child, fun)
+    if isinstance(x, dict):
+        if "TYPE" in x:
+            fun(x)
+        for item in x.values():
+            _walk(item, fun)
+    elif isinstance(x, list):
+        for item in x:
+            _walk(item, fun)

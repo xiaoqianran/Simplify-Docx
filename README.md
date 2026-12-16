@@ -54,7 +54,15 @@ uv pip install -r requirements.txt
 
 `lxml` 等传递依赖由 `python-docx` 自动安装，无需在 `requirements.txt` 中重复声明。
 
-> **兼容性说明：** 原项目文档曾指出，解析传统表单字段（下拉列表、复选框、文本输入）及嵌套文档（SubDoc、altChunk）时，可能需要使用 [jdthorpe/python-docx](https://github.com/jdthorpe/python-docx) 分支。当前 `requirements.txt` 使用官方 `python-docx`；如需这些高级结构，请针对实际 DOCX 样本单独验证兼容性。
+传统表单字段（复选框、下拉列表、文本输入）可直接使用官方 `python-docx` 解析。内容控件提取其中的正文。对于 `altChunk`、`subDoc` 和 `contentPart`，仅保留关系 ID 和可用的内容类型，`VALUE` 为 `null`。解析器不会访问外部链接，也不会展开嵌入文件。
+
+## 回归测试
+
+安装依赖后，在仓库根目录执行以下命令。测试在内存中生成 DOCX，无需提供业务文件。
+
+```bash
+python -W error -m unittest discover -s tests
+```
 
 ## 配置选项
 
@@ -91,7 +99,7 @@ uv pip install -r requirements.txt
   | SoftHyphen | `-` |
 
 - **`symbol-as-text`**（默认：`True`）：将特殊字体中的符号作为普通文本处理。例如，`Wingdings` 等符号字体中的字符可能具有独立含义；启用后会保留其文本表示，但不保留字体信息。
-- **`empty-as-text`**（默认：`False`）：将部分空元素转换为文本。例如，`w:yearLong` 会被表示为 `[yearLong]`。
+- **`empty-as-text`**（默认：`False`）：将部分空元素转换为文本。例如，`w:yearLong` 会被表示为 `[w:yearLong]`。
 - **`ignore-left-to-right-mark`**（默认：`False`）：忽略从左到右标记（LRM）。
 - **`ignore-right-to-left-mark`**（默认：`False`）：忽略从右到左标记（RLM）。
 
@@ -109,7 +117,8 @@ uv pip install -r requirements.txt
 - **`greedy-text-input`**（默认：`True`）：当文本输入字段在段落末尾尚未结束，且下一个块级元素仍是段落时，继续读取后续 Run。用户在编辑文本输入字段时按下回车，可能产生这种结构。
 - **`simplify-checkbox`**（默认：`True`）：简化复选框字段，仅保留当前值、默认值、名称和标签属性。
 - **`use-checkbox-default`**（默认：`True`）：当复选框没有 `value` 属性（通常表示用户尚未操作该复选框）时，将默认值作为复选框的值。
-- **`checkbox-as-text`**（默认：`False`）：将复选框值转换为文本，格式为 `[CheckBox:True]` 或 `[CheckBox:False]`。
+- **`checkbox-as-text`**（默认：`False`）：将复选框值转换为文本，格式为 `[Checkbox:True]` 或 `[Checkbox:False]`。
+- **`textinput-as-text`**（默认：`False`）：将文本输入字段转换为 `[TextInput:内容]`。
 - **`dropdown-as-text`**（默认：`False`）：将下拉列表值转换为文本，格式为 `[DropDown:<selected value>]`。
 - **`trim-dropdown-options`**（默认：`True`）：移除下拉列表各选项首尾的空白字符。
 - **`flatten-generic-field`**（默认：`True`）：通用字段是未标记为下拉列表、文本输入或复选框的 `CT_FldChar` Run，可能包含超链接等特殊格式指令。启用后，会将其内容合并到正常文本流中。

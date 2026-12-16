@@ -88,7 +88,7 @@ class text(el):
                 .replace(u"\u2008", " ")
                 .replace(u"\u2009", " ")
                 .replace(u"\u200A", " ")
-                .replace(u"\u201B", " ")
+                .replace(u"\u00A0", " ").replace("\u202f", " ").replace("\u3000", " ").replace("\u200b", " ")
             )
 
         if options.get("dumb-hyphens", True):
@@ -99,14 +99,13 @@ class text(el):
                 .replace(u"\u2013", "-")
                 .replace(u"\u2014", "-")
                 .replace(u"\u2015", "-")
-                .replace(u"\u00A0", "-")
+
             )
 
         if options.get("ignore-joiners", True):
             _value = _value.replace(u"\u200C", "").replace(u"\u200D", "")
 
-        if options.get("flatten-inner-spaces", True):
-            _value = RE_SPACES(" ", _value)
+
 
         if options.get("ignore-left-to-right-mark", False):
             _value = _value.replace(u"\u200E", "")
@@ -128,7 +127,7 @@ class SymbolChar(el):
 
     def __init__(self, x):
         super(SymbolChar, self).__init__(x)
-        self.char = x.get(qn("w:char"))
+        self.char = x.get(qn("w:char"), "")
         self.font = x.get(qn("w:font"))
 
     def to_json(

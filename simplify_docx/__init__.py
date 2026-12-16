@@ -1,8 +1,7 @@
 """
 Coerce Docx Documents to JSON
 
-Not thread safe! (but could be if build_iterators returned the built iterator
-definitions and passed them around...)
+
 """
 
 from typing import Union, Dict, Optional, Type, Any
@@ -28,9 +27,10 @@ def simplify(doc: documentPart, options: Optional[Dict[str, Any]] = None):
         _options = dict(__default_options__, **options)
     else:
         _options = __default_options__
-    __set_options__(_options)
-
-    out = document(doc.element).to_json(doc, _options)
+    if options and "friendly-names" in options and "friendly-name" not in options:
+        _options["friendly-name"] = options["friendly-names"]
+    with __set_options__(_options):
+        out = document(doc.element).to_json(doc, _options)
 
     if _options.get("friendly-name", True):
         apply_friendly_names(out)
@@ -43,7 +43,7 @@ def simplify(doc: documentPart, options: Optional[Dict[str, Any]] = None):
 # --------------------------------------------------
 __default_options__: Dict[str, Union[str, bool, int, float]] = {
     # general
-    "friendly-names": True,
+    "friendly-name": True,
     # flattening special content
     "flatten-hyperlink": True,
     "flatten-smartTag": True,
@@ -68,6 +68,7 @@ __default_options__: Dict[str, Union[str, bool, int, float]] = {
     "use-checkbox-default": True,
     "greedy-text-input": True,
     "checkbox-as-text": False,
+    "textinput-as-text": False,
     "dropdown-as-text": False,
     "simplify-dropdown": True,
     "simplify-textinput": True,

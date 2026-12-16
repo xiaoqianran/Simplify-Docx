@@ -17,7 +17,7 @@ register_iterator(
         qn("w:softHyphen"): simpleTextElement,
         qn("w:ptab"): simpleTextElement,
         qn("w:fldChar"): fldChar,
-        qn("w:instrText"): empty,
+        qn("w:instrText"): text,
         qn("w:dayShort"): empty,
         qn("w:monthShort"): empty,
         qn("w:yearShort"): empty,

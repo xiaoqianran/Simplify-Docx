@@ -2,8 +2,9 @@
 base classes for the docx elements
 """
 from typing import Optional, Dict, Any, Sequence, Generator, Iterator
-from docx.oxml.shared import CT_String, CT_OnOff, CT_DecimalNumber
-from docx.shared import  Twips
+from warnings import warn
+from docx.shared import Length
+from docx.oxml.ns import qn
 from ..types import xmlFragment
 
 # --------------------------------------------------
@@ -33,7 +34,20 @@ class el:
         if __props__:
             self.props = {}
             for prop in __props__:
-                self.props[prop] = getattr(x, prop)
+                if self.__type__ == "numPr":
+                    self.props[prop] = number_value(x, prop)
+                elif self.__type__ == "CT_Ind":
+                    try:
+                        length = getattr(x, prop)
+                        self.props[prop] = length.twips if isinstance(length, Length) else length
+                    except (ValueError, TypeError):
+                        warn(f"Invalid indentation: {prop}")
+                        self.props[prop] = None
+                else:
+                    value = x.get(qn("r:id" if prop == "id" else "w:" + prop))
+                    if prop in ("history", "dirty", "fldLock") and value is not None:
+                        value = value not in ("0", "false", "off")
+                    self.props[prop] = value
 
     def to_json(self,
             doc, # pylint: disable=unused-argument
@@ -49,7 +63,7 @@ class el:
             for key, prop in self.props.items():
                 if prop is None:
                     continue
-                out[key] = get_val(prop)
+                out[key] = prop
             #return dict(self.props, **out)
         return out
 
@@ -75,19 +89,16 @@ class el:
         raise IncompatibleTypeError
 
 
-def get_val(x):
-    """
-    Extract the value from a simple property
-    """
-    if isinstance(x, (str,bool)):
-        return x
-    if isinstance(x, list):
-        return [get_val(elt) for elt in x]
-    if isinstance(x, (CT_String, CT_OnOff, CT_DecimalNumber)):
-        return x.val
-    if isinstance(x, (Twips)):
-        return x.twips
-    raise RuntimeError("Unexpected value type '%s'" % x.__class__.__name__)
+def number_value(props, name):
+    node = props.find(qn("w:" + name))
+    if node is None:
+        return None
+    try:
+        return int(node.get(qn("w:val")))
+    except (TypeError, ValueError):
+        warn(f"Invalid numbering property: {name}")
+        return None
+
 
 class container(el):
     """

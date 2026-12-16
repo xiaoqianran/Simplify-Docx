@@ -4,6 +4,7 @@ Generic XML iterators
 # pylint: disable=too-many-arguments, too-many-branches
 
 from warnings import warn
+from contextvars import ContextVar
 from typing import (
         Optional,
         Tuple,
@@ -18,7 +19,7 @@ from typing import (
 )
 from ..elements.base import el
 from ..types import xmlFragment
-from ..utils.tag import get_tag
+from docx.oxml.ns import qn
 from ..utils.warnings import UnexpectedElementWarning
 
 FragmentIterator = NewType('FragmentIterator',
@@ -40,7 +41,7 @@ class ElementHandlers(NamedTuple):
 ElementHandlers.__new__.__defaults__ = (None,)* 6 # https://stackoverflow.com/questions/11351032/
 
 __definitions__: Dict[str, ElementHandlers] = {}
-__built__: Dict[str, ElementHandlers] = {}
+active_handlers = ContextVar("active_handlers")
 
 def register_iterator(name: str,
                       TAGS_TO_YIELD: Dict[str, Type[el]] = None,
@@ -69,20 +70,22 @@ def register_iterator(name: str,
             extends=extends
             )
 
-def build_iterators() -> None:
+def build_iterators(overrides):
     """
     Build the iterators for the current iteration
     """
 
+    definitions = {**__definitions__, **overrides}
+    built = {}
     _resovled: List[str] = []
     def _resolve(x: str):
 
         if x in _resovled:
             return
 
-        xdef = __definitions__[x]
+        xdef = definitions[x]
         if not xdef.extends:
-            __built__[x] = xdef
+            built[x] = xdef
             _resovled.append(x)
             return
 
@@ -99,7 +102,7 @@ def build_iterators() -> None:
                 msg = "Iterator for '%s' depends on undefined group '%s'" % (x, dependency,)
                 raise RuntimeError(msg)
 
-            ddef = __built__[dependency]
+            ddef = built[dependency]
             if ddef.TAGS_TO_YIELD:
                 TAGS_TO_YIELD.update(ddef.TAGS_TO_YIELD)
             if ddef.TAGS_TO_NEST:
@@ -111,7 +114,7 @@ def build_iterators() -> None:
             if ddef.TAGS_TO_SKIP:
                 TAGS_TO_SKIP.update(ddef.TAGS_TO_SKIP)
 
-        __built__[x] = ElementHandlers(
+        built[x] = ElementHandlers(
                 TAGS_TO_YIELD=TAGS_TO_YIELD,
                 TAGS_TO_NEST=TAGS_TO_NEST,
                 TAGS_TO_IGNORE=TAGS_TO_IGNORE,
@@ -121,8 +124,9 @@ def build_iterators() -> None:
 
         _resovled.append(x)
 
-    for name in __definitions__:
+    for name in definitions:
         _resolve(name)
+    return built
 
 
 def xml_iter(
@@ -133,19 +137,30 @@ def xml_iter(
     Iterates over an XML node yielding an appropriate element (el)
     """
 
-    handlers = __built__[name]
+    handlers = active_handlers.get()[name]
 
     # INIT PHASE
-    children = p.getchildren()
+    children = list(p)
     if not children:
         return
 
-    current: Optional[xmlFragment] = p.getchildren()[0]
+    current: Optional[xmlFragment] = children[0]
 
     # ITERATION PHASE
     while current is not None:
 
-        if msg is not None and current.tag not in handlers.TAGS_TO_IGNORE:
+        if current.tag == qn("w:sdt"):
+            content = current.find(qn("w:sdtContent"))
+            if content is not None:
+                yield from xml_iter(content, name, msg)
+            current = current.getnext()
+            continue
+        if current.tag in (qn("w:ins"), qn("w:moveTo")):
+            yield from xml_iter(current, name, msg)
+            current = current.getnext()
+            continue
+        if msg is not None and current.tag not in (handlers.TAGS_TO_IGNORE or ()):
+
             print(msg +
                   ("" if current.prefix is None else (current.prefix + ":")) +
                   current.tag)
@@ -205,12 +220,14 @@ def skip_range(x: xmlFragment,
     A utility which returns the element at the end of the range
     """
 
-    _id: str = x.attrib[id_attr]
+    _id = x.get(id_attr)
+    if _id is None:
+        return x
     current: Optional[xmlFragment] = x.getnext()
 
     while True:
         if current is None:
-            return current
-        if get_tag(current).tag == waitfor and current.attrib[id_attr] == _id:
+            return x
+        if current.tag == waitfor and current.get(id_attr) == _id:
             return current
         current = current.getnext()

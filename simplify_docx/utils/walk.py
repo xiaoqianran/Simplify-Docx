@@ -37,55 +37,19 @@ def walk(document, fun, TYPE="document", no_iter=None):
         for param in _params.values()
     )
 
-    stack = [(document, None)]
-    while True:
-        try:
-            current, index = stack.pop()
-        except IndexError:
-            break
-
-        if index is None:
-            # CURRENT IS AN OBJECT:
-
-            # APPLY THE FUNCTION
-            if TYPE is None or current.get("TYPE", None) == TYPE:
-                if has_multiple_parameters:
-                    try:
-                        parent, parent_index = stack[-1]
-                    except IndexError:
-                        out = fun(current, None, None)
-                    else:
-                        out = fun(current, parent, parent_index - 1)
-                else:
-                    out = fun(current)
-                if out is not None:
-                    return out
-
-            val = current.get("VALUE", None)
-            if isinstance(val, dict) and current.get("TYPE", None):
-                # CHILD IS AN ELEMENT TO BE WAKLED
-                stack.append((val, None))
-                continue
-
-            if (
-                isinstance(val, list)
-                and val
-                and val[0].get("TYPE", None)
-                and (no_iter is None or current["TYPE"] not in no_iter)
-            ):
-                # CHILD IS A LIST OF ELEMENTS
-                stack.append((val, 0))
-                continue
-
-        else:
-            # CURRENT IS A LIST
-            try:
-                nxt = current[index]
-            except IndexError:
-                pass
-            else:
-                stack.append((current, index + 1))
-                stack.append((nxt, None))
-                del nxt
-
-        del current, index
+    stack = [(document, None, None)]
+    while stack:
+        current, parent, index = stack.pop()
+        if TYPE is None or current.get("TYPE") == TYPE:
+            out = fun(current, parent, index) if has_multiple_parameters else fun(current)
+            if out is not None:
+                return out
+        if no_iter and current.get("TYPE") in no_iter:
+            continue
+        val = current.get("VALUE")
+        if isinstance(val, dict) and "TYPE" in val:
+            stack.append((val, current, None))
+        elif isinstance(val, list):
+            for i in reversed(range(len(val))):
+                if isinstance(val[i], dict) and "TYPE" in val[i]:
+                    stack.append((val[i], val, i))

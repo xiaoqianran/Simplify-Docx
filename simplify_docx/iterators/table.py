@@ -4,7 +4,7 @@ Table and row iterators
 
 from docx.oxml.ns import qn
 from .generic import register_iterator
-from ..elements import tr, tc, empty
+from ..elements import tr, tc
 
 # TABLE ITERATOR
 register_iterator(
@@ -15,7 +15,7 @@ register_iterator(
 
 register_iterator(
     "EG_ContentRowContent",
-    TAGS_TO_YIELD={qn("w:tr"): tr, qn("w:sdt"): empty},
+    TAGS_TO_YIELD={qn("w:tr"): tr},
     TAGS_TO_NEST={qn("w:customXml"): "EG_ContentRowContent"},
     TAGS_TO_IGNORE=[qn("w:customXmlPr")],
     extends=["EG_RangeMarkupElements"],
@@ -31,7 +31,7 @@ register_iterator(
 
 register_iterator(
     "EG_ContentCellContent",
-    TAGS_TO_YIELD={qn("w:tc"): tc, qn("w:sdt"): empty},
+    TAGS_TO_YIELD={qn("w:tc"): tc},
     TAGS_TO_NEST={qn("w:customXml"): "EG_ContentCellContent"},
     TAGS_TO_IGNORE=[
         # FORMATTING PROPERTIES

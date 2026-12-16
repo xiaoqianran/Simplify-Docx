@@ -3,8 +3,10 @@ Elements which inherit from EG_PContent
 """
 from typing import Optional, Dict, List, Any, Sequence, Iterator
 from warnings import warn
+from docx.oxml.ns import qn
 from . import el, container
 from .form import fldChar
+from .run_contents import RE_SPACES
 from ..utils.paragrapy_style import get_paragraph_ind
 
 class EG_PContent(container):
@@ -16,61 +18,51 @@ class EG_PContent(container):
         self, doc, options: Dict[str, str], super_iter: Optional[Iterator] = None
     ) -> Dict[str, Any]:
 
-        _fldChar = None
-        _fldChar: Optional[fldChar]
-        bare_contents = []
-
-        run_iterator = iter(self)
+        fields = []
+        items = []
+        source = self
         while True:
-
-            # ITERATE OVER THE PARAGRAPH CONTENTS
-            for elt in run_iterator:
-
-                if _fldChar is not None:
-                    finished: bool = _fldChar.update(elt)
-                    if finished:
-                        _fldchar_json = _fldChar.to_json(doc, options)
-
-                        if _fldchar_json.get(
-                            "TYPE", None
-                        ) == "generic-field" and options.get(
-                            "flatten-generic-field", True
-                        ):
-                            bare_contents.extend(_fldchar_json.get("VALUE", []))
-                        else:
-                            bare_contents.append(_fldchar_json)
-                        _fldChar = None
-                    continue
-
-                if isinstance(elt, fldChar):
-                    _fldChar = elt
-                    continue
-
-                bare_contents.append(elt.to_json(doc, options))
-
-            if _fldChar is not None:
-                # THE PARAGRAPH ENDED IN AN INCOMPLETE FORM-FIELD
-                if options.get("greedy-text-input", True):
-                    _next = super_iter.peek()
-                    if isinstance(super_iter.peek(), paragraph):
-                        # TODO: insert a line break into the text run...
-                        run_iterator = iter(super_iter.__next__())
-                    else:
-                        warn(
-                            "Paragraph ended with an un-closed form-field followed by a %s element: this may cause parsing to fail"
-                            % _next.__class__.__name__
-                        )
-                        break
+            for item in source:
+                if isinstance(item, fldChar):
+                    if item.marker == "begin":
+                        fields.append(item)
+                        continue
+                    if not fields:
+                        warn("Ignoring unmatched field marker")
+                        continue
+                    if item.marker == "separate":
+                        fields[-1].target = fields[-1].fieldResults
+                        continue
+                    if item.marker != "end":
+                        warn("Ignoring unknown field marker")
+                        continue
+                    item = fields.pop()
+                if fields:
+                    fields[-1].target.append(item)
                 else:
-                    warn(
-                        "Paragraph ended with an un-closed form-field: this may cause parsing to fail.  Consider setting 'greedy-text-input' to True."
-                    )
-                    break
-            else:
+                    items.append(item)
+            if not fields:
                 break
+            if (options.get("greedy-text-input", True) and super_iter is not None
+                    and isinstance(super_iter.peek(None), paragraph)
+                    and any(f.fragment.find(qn("w:ffData") + "/" + qn("w:textInput"))
+                            is not None for f in fields)):
+                source = next(super_iter)
+                continue
+            warn("Unclosed field, recovering visible text")
+            while fields:
+                field = fields.pop()
+                recovered = field.fieldResults or [
+                    e for e in field.fieldCodes if e.fragment.tag != qn("w:instrText")
+                ]
+                (fields[-1].target if fields else items).extend(recovered)
+            break
 
+        bare_contents = [item.to_json(doc, options) for item in items]
         contents = merge_run_contents(bare_contents, options)
-        return {"TYPE": self.__type__, "VALUE": contents}
+        out = el.to_json(self, doc, options)
+        out["VALUE"] = contents
+        return out
 
 
 def merge_run_contents(x: Sequence[Dict[str, Any]], options: Dict[str, str]):
@@ -80,6 +72,10 @@ def merge_run_contents(x: Sequence[Dict[str, Any]], options: Dict[str, str]):
 
     out: List[Dict[str, Any]] = []
     prev_data: Optional[Dict[str, Any]] = None
+    if options.get("flatten-generic-field", True):
+        x = [child for node in x for child in (
+            node["VALUE"] if node["TYPE"] == "generic-field" else [node]
+        )]
     for data in x:
 
         if (
@@ -105,6 +101,10 @@ def merge_run_contents(x: Sequence[Dict[str, Any]], options: Dict[str, str]):
             prev_data = data
             out.append(data)
 
+    if options.get("flatten-inner-spaces", False):
+        for node in out:
+            if node["TYPE"] == "CT_Text":
+                node["VALUE"] = RE_SPACES.sub(" ", node["VALUE"])
     return out
 
 
@@ -126,8 +126,8 @@ class indentation(el):
     __props__ = ["left", "right", "firstLine", "hanging"]
 
 
-class paragraph(EG_PContent):  
-    """ 
+class paragraph(EG_PContent):
+    """
     Represents a simple paragraph
     """
 
@@ -179,16 +179,16 @@ class paragraph(EG_PContent):
         return out
 
 
-class hyperlink(EG_PContent):  
+class hyperlink(EG_PContent):
     """
     The hyperlink element
     """
 
     __type__ = "CT_Hyperlink"
-    __props__ = ["anchor", "docLocatoin", "history", "id", "tgtFrame", "tooltip"]
+    __props__ = ["anchor", "docLocation", "history", "id", "tgtFrame", "tooltip"]
 
 
-class fldSimple(EG_PContent):  
+class fldSimple(EG_PContent):
     """
     The SimpleField element
     """
@@ -197,7 +197,7 @@ class fldSimple(EG_PContent):
     __props__ = ["instr", "fldLock", "dirty"]
 
 
-class customXml(container):  
+class customXml(EG_PContent):
     """
     The customXml element
     """
@@ -207,11 +207,11 @@ class customXml(container):
     __props__ = ["element"]
 
 
-class smartTag(container):  
+class smartTag(EG_PContent):
     """
     The smartTag element
     """
 
     __name__ = "CT_SmartTagRun"
-    __type__ = "EG_PContent"
+    __type__ = "CT_SmartTagRun"
     __props__ = ["element", "uri"]

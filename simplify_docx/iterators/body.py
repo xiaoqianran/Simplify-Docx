@@ -27,14 +27,13 @@ register_iterator(
         qn("w:customXmlMoveToRangeStart"): "Ignoring Revision Tags",
         qn("w:customXmlMoveToRangeEnd"): "Ignoring Revision Tags",
     },
-    TAGS_TO_SKIP={qn("w:moveFromRangeStart"): ("id", qn("w:MoveFromRangeEnd"))},
+    TAGS_TO_SKIP={qn("w:moveFromRangeStart"): (qn("w:id"), qn("w:moveFromRangeEnd"))},
 )
 
 # RUN LEVEL LEMENTS
 register_iterator(
     "EG_RunLevelElts",
     TAGS_TO_YIELD={qn("m:oMathPara"): empty, qn("m:oMath"): empty},
-    TAGS_TO_NEST={qn("w:ins"): "EG_RunLevelElts", qn("w:moveTo"): "EG_RunLevelElts"},
     TAGS_TO_IGNORE=[
         # INVISIBLE THINGS
         qn("w:proofErr"),
@@ -57,7 +56,7 @@ register_iterator(
     TAGS_TO_YIELD={
         qn("w:p"): paragraph,
         qn("w:tbl"): table,
-        qn("w:sdt"): empty,
+
         qn("w:altChunk"): altChunk,
     },
     TAGS_TO_NEST={qn("w:customXml"): "EG_BlockLevelElts"},
